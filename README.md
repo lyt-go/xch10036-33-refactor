@@ -77,3 +77,41 @@ npm run dev
 - 各模块的校验和状态流转位于对应的服务文件中。
 - 列表接口统一返回 `{ items, total, page, size }`，动作接口统一返回 `{ ok, message }`。
 - 状态流转只允许在 `app/services` 里改，路由层不做业务判断。
+
+## 荷载异常 → 维修处置关系重构
+
+荷载试验「标记异常」后的关系选择与查看入口集中在 `app/services/disposition.py`
+（`DispositionService`）与 `app/routers/disposition.py`，持久化使用 SQLite 中独立的
+`workflow_docs` 表（不新增第 21 个业务模块，20 个模块契约不变），并继续写既有
+`cross_refs` 关系边（`test_to_repair` / `test_to_defect` / `test_to_disposition`），
+旧的 `/api/cross/refs/...` 与 `/api/cross/load-test/{id}/repair-plan` 入口保持可用。
+
+核心语义（验收脚本见 `backend/tests/test_disposition_scenario.py`）：
+
+- **选择规则不变**：标记异常时先找同一桥梁下既有维修方案（方案.对应病害 → 病害.对应桥梁），
+  没有方案时保留同桥病害边；「确认正常」不产生处置单。
+- **受理即冻结**：首次异常生成处置受理单与处置凭据（`DISP-xxxx`），冻结当时的荷载结果
+  依据与关系目标快照；审批人在 `GET /api/dispositions` 按既有摘要格式拿到
+  `relationship: { module, id, ref_type, summary, no }`。
+- **重投幂等**：旧页面中断后重发同一「标记异常」动作，按来源试验找回原单，只追加
+  `resubmit` 事件，不重新选择；受理后新登记但未绑定的同桥方案不会成为本次办理对象。
+- **新异常走新规则**：另一笔合法异常是新受理单，按原优先级自然采用新方案；两张凭据、
+  两个入口可分别核对不同实际处置。
+- **凭据取件与追溯**：`POST /api/dispositions/claim`（`{credential, handler}`）凭原凭据
+  取件；`GET /api/dispositions/{credential}` 返回冻结依据、当前关系、同桥方案绑定情况与事件链。
+- **现场勘察互斥**：`POST /api/survey-orders` 凭凭据预约；
+  `POST /api/defect_record/{id}/correct-location` 在同一支座内更正位置；
+  `POST /api/survey-orders/{no}/authorize-supplement` 批准原单补勘；
+  `POST /api/survey-qualifications/grant` 授予新方案承办人同等资格；
+  `POST /api/survey-orders/{no}/claim` 与 `POST /api/survey-requests`
+  对同一（桥梁/支座/点位）槽位原子抢占，唯一获准；冲突返回 `conflict` 与 `forward_to`
+  承接去向，可用 `GET /api/survey-conflicts`、`GET /api/survey-slots` 追查，
+  主管可经 `POST /api/survey-conflicts/{no}/adjudicate` 裁决。
+- **唯一有效勘察**：`POST /api/survey-orders/{no}/submit` 仅获准人可提交并回交修正位置；
+  重复提交返回同一份报告（`duplicate: true`），冲突方提交被拒。
+
+前端新增两个入口（侧边导航）：`/dispositions`（维修待处理清单：关系核对、凭据取件、
+审批、依据追溯、同桥方案绑定核对）与 `/surveys`（现场勘察：预约、更正、补勘授权、
+资格授予、开勘冲突、提交与承接去向）；荷载试验工作台的「查看关联」面板中，
+处置单边可直接跳回处置详情。
+

@@ -16,6 +16,6 @@ class VibrationDataService(BaseModuleService):
     ACTION_RULES = {"频谱分析": "已分析", "标记异常": "振型异常", "归档数据": "已归档"}
     NEGATIVE_ACTIONS = []
 
-    def _post_action(self, entry, action):
+    def _post_action(self, entry, action, context=None):
         if action == "频谱分析":
             on_vibration_analyzed(entry)

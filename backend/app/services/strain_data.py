@@ -16,6 +16,6 @@ class StrainDataService(BaseModuleService):
     ACTION_RULES = {"数据校验": "已校验", "标注异常": "已标注", "重置校验": "异常数据"}
     NEGATIVE_ACTIONS = []
 
-    def _post_action(self, entry, action):
+    def _post_action(self, entry, action, context=None):
         if action == "数据校验":
             on_strain_checked(entry)

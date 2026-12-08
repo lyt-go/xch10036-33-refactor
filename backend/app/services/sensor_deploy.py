@@ -16,6 +16,6 @@ class SensorDeployService(BaseModuleService):
     ACTION_RULES = {"确认部署": "运行中", "标记异常": "数据异常", "停用设备": "已停用"}
     NEGATIVE_ACTIONS = ["停用设备"]
 
-    def _post_action(self, entry, action):
+    def _post_action(self, entry, action, context=None):
         if action == "确认部署":
             on_sensor_confirmed(entry)

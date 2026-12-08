@@ -6,6 +6,7 @@ from typing import Any
 
 from fastapi import APIRouter, HTTPException
 
+from app.relations import summarize_row
 from app.store import store
 
 router = APIRouter(prefix="/api/cross", tags=["跨模块关联"])
@@ -36,7 +37,7 @@ def bridge_relations(bridge_name: str) -> dict[str, Any]:
 def entry_refs(module: str, entry_id: int) -> dict[str, Any]:
     """获取某个记录的跨模块引用（入向+出向）。"""
     refs = store.get_cross_refs(module, entry_id)
-    entry = store.find(module, entry_id)
+    entry = store.resolve_ref(module, entry_id)
     if not entry:
         raise HTTPException(status_code=404, detail=f"记录 {module}/{entry_id} 不存在")
     return {
@@ -87,46 +88,38 @@ def predict_defect_chain(predict_id: int) -> dict[str, Any]:
 
 @router.get("/load-test/{test_id}/repair-plan")
 def load_test_repair_chain(test_id: int) -> dict[str, Any]:
-    """获取荷载试验触发创建的维修方案。"""
+    """获取荷载试验异常受理后建立的维修处置关系（含冻结的处置依据）。"""
     load = store.find("load_test", test_id)
     if not load:
         raise HTTPException(status_code=404, detail=f"荷载试验 {test_id} 不存在")
 
     refs = store.get_cross_refs("load_test", test_id)
     repair_refs = [r for r in refs["outgoing"] if r["ref_type"] == "test_to_repair"]
+    defect_refs = [r for r in refs["outgoing"] if r["ref_type"] == "test_to_defect"]
+    case_refs = [r for r in refs["outgoing"] if r["ref_type"] == "test_to_disposition"]
+
+    disposition = None
+    if case_refs:
+        case = store.wf_get("disposition_case", int(case_refs[0]["id"]))
+        if case:
+            from app.services.disposition import disposition_service
+
+            disposition = disposition_service.case_detail(case["case_no"])
 
     return {
         "load_test": _summarize("load_test", load),
         "triggered_repairs": [
             r for r in repair_refs if r.get("summary")
         ],
+        "defect_edges": [
+            r for r in defect_refs if r.get("summary")
+        ],
         "has_repair": len(repair_refs) > 0,
+        # 重构后的权威受理关系：凭据、冻结依据、当时绑定的具体对象
+        "disposition": disposition,
     }
 
 
 def _summarize(module: str, row: dict[str, Any]) -> dict[str, Any]:
-    """提取记录的关键摘要字段。"""
-    key_fields = {
-        "bridge_register": ["id", "桥梁编号", "桥梁名称", "结构类型", "status"],
-        "sensor_deploy": ["id", "传感器编号", "传感器类型", "安装位置", "status"],
-        "strain_data": ["id", "记录编号", "传感器编号", "应变值", "温度补偿", "status"],
-        "vibration_data": ["id", "记录编号", "传感器编号", "振动频率", "振幅峰值", "status"],
-        "displacement_data": ["id", "记录编号", "传感器编号", "水平位移", "竖向位移", "status"],
-        "inspection_task": ["id", "任务编号", "对应桥梁", "巡检类型", "status"],
-        "defect_record": ["id", "病害编号", "对应桥梁", "病害类型", "严重等级", "status"],
-        "repair_plan": ["id", "方案编号", "对应病害", "维修工艺", "status"],
-        "load_test": ["id", "试验编号", "对应桥梁", "试验类型", "status"],
-        "corrosion_monitor": ["id", "记录编号", "对应桥梁", "检测部位", "腐蚀等级", "status"],
-        "cable_force": ["id", "记录编号", "对应桥梁", "拉索编号", "偏差率", "status"],
-        "temperature_monitor": ["id", "记录编号", "对应桥梁", "箱梁温度", "温差效应", "status"],
-        "tendon_monitor": ["id", "记录编号", "对应桥梁", "钢束编号", "损失率", "status"],
-        "damage_predict": ["id", "预测编号", "对应桥梁", "损伤类型", "发生概率", "status"],
-        "bearing_monitor": ["id", "记录编号", "对应桥梁", "支座编号", "status"],
-        "wind_monitor": ["id", "记录编号", "对应桥梁", "风速值", "涡振振幅", "status"],
-        "expansion_joint": ["id", "记录编号", "对应桥梁", "缝编号", "开合量", "status"],
-        "crack_monitor": ["id", "记录编号", "对应桥梁", "裂缝位置", "裂缝宽度", "status"],
-        "ai_model_config": ["id", "模型编号", "模型名称", "预测目标", "status"],
-        "report_generate": ["id", "报告编号", "对应桥梁", "报告类型", "评估等级", "status"],
-    }
-    fields = key_fields.get(module, ["id", "status"])
-    return {k: row.get(k) for k in fields if k in row}
+    """提取记录的关键摘要字段（统一口径见 app.relations）。"""
+    return summarize_row(module, row)

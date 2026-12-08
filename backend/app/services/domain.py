@@ -118,28 +118,19 @@ def on_damage_predicted(entry: dict[str, Any]):
 
 
 def on_load_test_result(entry: dict[str, Any], abnormal: bool = False):
-    """荷载试验出结果后，关联到对应桥梁的已有维修方案。
+    """荷载试验出结果后，建立到维修处置的关系并受理到维修待处理清单。
 
-    跨模块链路 #6：荷载试验 → 维修方案
-    找到同一桥梁下的维修方案并建立关联。
+    跨模块链路 #6：荷载试验 → 维修方案/病害记录。
+
+    重构后关系选择规则保持不变（先同桥既有维修方案，没有则保留同桥病害边），
+    但首次标记异常会生成幂等的处置受理单并冻结当时关系；旧页面重投只回放原单，
+    不会被后登记的同桥方案顶替。具体实现见 ``app.services.disposition``。
     """
     if not abnormal:
         return
-    bridge_name = entry.get("对应桥梁", "")
-    # 找对应桥梁下已有的维修方案
-    for rp_row in store.rows("repair_plan"):
-        defect_ref = rp_row.get("对应病害", "")
-        for d_row in store.rows("defect_record"):
-            if d_row.get("病害编号") == defect_ref and d_row.get("对应桥梁") == bridge_name:
-                store.add_cross_ref("load_test", entry["id"], "repair_plan", rp_row["id"],
-                                    "test_to_repair")
-                return
-    # 如果没有已有维修方案，就关联到接口的病害记录
-    for d_row in store.rows("defect_record"):
-        if d_row.get("对应桥梁") == bridge_name:
-            store.add_cross_ref("load_test", entry["id"], "defect_record", d_row["id"],
-                                "test_to_defect")
-            return
+    from app.services.disposition import disposition_service
+
+    disposition_service.record_abnormal_result(entry)
 
 
 def on_inspection_done(entry: dict[str, Any]):

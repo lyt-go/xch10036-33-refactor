@@ -16,6 +16,6 @@ class DamagePredictService(BaseModuleService):
     ACTION_RULES = {"审核预测": "已审核", "发布预警": "预警发布", "解除预警": "已解除"}
     NEGATIVE_ACTIONS = []
 
-    def _post_action(self, entry, action):
+    def _post_action(self, entry, action, context=None):
         if action == "审核预测":
             on_damage_predicted(entry)

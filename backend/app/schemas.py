@@ -29,3 +29,5 @@ class EntryPayload(BaseModel):
 class ActionPayload(BaseModel):
     action: str
     remark: str | None = None
+    # 可选的动作上下文（如位置更正目标点位、重投幂等键等），由领域服务按需使用。
+    payload: dict[str, Any] | None = None

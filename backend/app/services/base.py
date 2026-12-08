@@ -66,11 +66,13 @@ class BaseModuleService:
         rows.append(entry)
         return entry, []
 
-    def run_action(self, entry_id: int, action: str) -> tuple[dict[str, Any] | None, str]:
+    def run_action(self, entry_id: int, action: str,
+                   context: dict[str, Any] | None = None) -> tuple[dict[str, Any] | None, str]:
         with store.edit(self.MODULE):
-            return self._run_action(entry_id, action)
+            return self._run_action(entry_id, action, context)
 
-    def _run_action(self, entry_id: int, action: str) -> tuple[dict[str, Any] | None, str]:
+    def _run_action(self, entry_id: int, action: str,
+                    context: dict[str, Any] | None = None) -> tuple[dict[str, Any] | None, str]:
         entry = store.find(self.MODULE, entry_id)
         if entry is None:
             return None, f"{self.ENTITY} {entry_id} 不存在或已归档"
@@ -89,10 +91,11 @@ class BaseModuleService:
         entry["pending"] = target not in ("已确认", self.STATUS_ORDER[-1])
         entry["abnormal"] = action in self.NEGATIVE_ACTIONS
         # 触发跨模块钩子
-        self._post_action(entry, action)
+        self._post_action(entry, action, context)
         return entry, f"{self.ENTITY}已{action}"
 
-    def _post_action(self, entry: dict[str, Any], action: str):
+    def _post_action(self, entry: dict[str, Any], action: str,
+                     context: dict[str, Any] | None = None):
         """子类可重写，在动作执行后触发跨模块业务逻辑。"""
         pass
 

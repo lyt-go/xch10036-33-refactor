@@ -93,7 +93,11 @@
           <li v-for="ref in crossRefs.refs?.outgoing" :key="`out-${ref.module}-${ref.id}`" class="cross-item out">
             <span class="cross-type">{{ ref.ref_type }}</span>
             <span class="cross-module">{{ ref.module }}</span>
-            <span class="cross-summary">{{ ref.summary || `#${ref.id}` }}</span>
+            <RouterLink v-if="ref.module === 'disposition_case'" class="cross-summary cross-link"
+              :to="`/dispositions?caseId=${ref.id}`" data-testid="open-disposition-from-ref">
+              {{ ref.summary || `处置单 #${ref.id}` }}（打开处置依据）
+            </RouterLink>
+            <span v-else class="cross-summary">{{ ref.summary || `#${ref.id}` }}</span>
           </li>
         </ul>
       </div>
@@ -103,7 +107,11 @@
           <li v-for="ref in crossRefs.refs?.incoming" :key="`in-${ref.module}-${ref.id}`" class="cross-item in">
             <span class="cross-type">{{ ref.ref_type }}</span>
             <span class="cross-module">{{ ref.module }}</span>
-            <span class="cross-summary">{{ ref.summary || `#${ref.id}` }}</span>
+            <RouterLink v-if="ref.module === 'disposition_case'" class="cross-summary cross-link"
+              :to="`/dispositions?caseId=${ref.id}`">
+              {{ ref.summary || `处置单 #${ref.id}` }}（打开处置依据）
+            </RouterLink>
+            <span v-else class="cross-summary">{{ ref.summary || `#${ref.id}` }}</span>
           </li>
         </ul>
       </div>
@@ -318,5 +326,13 @@ onMounted(reload)
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.cross-link {
+  text-decoration: none;
+  color: #1d4ed8;
+  cursor: pointer;
+}
+.cross-link:hover {
+  text-decoration: underline;
 }
 </style>

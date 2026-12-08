@@ -16,6 +16,6 @@ class ReportGenerateService(BaseModuleService):
     ACTION_RULES = {"提交审核": "待审核", "审核发布": "已发布", "归档报告": "已归档"}
     NEGATIVE_ACTIONS = []
 
-    def _post_action(self, entry, action):
+    def _post_action(self, entry, action, context=None):
         if action == "审核发布":
             on_report_published(entry)

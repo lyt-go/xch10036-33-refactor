@@ -16,6 +16,6 @@ class DefectRecordService(BaseModuleService):
     ACTION_RULES = {"确认病害": "已确认", "制定方案": "制定方案", "修复完成": "已修复"}
     NEGATIVE_ACTIONS = []
 
-    def _post_action(self, entry, action):
+    def _post_action(self, entry, action, context=None):
         if action == "确认病害":
             on_defect_confirmed(entry)

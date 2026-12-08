@@ -16,6 +16,6 @@ class DisplacementDataService(BaseModuleService):
     ACTION_RULES = {"核对数据": "已核对", "标记告警": "阈值告警", "处理完成": "已处理"}
     NEGATIVE_ACTIONS = []
 
-    def _post_action(self, entry, action):
+    def _post_action(self, entry, action, context=None):
         if action == "核对数据":
             on_displacement_reviewed(entry)

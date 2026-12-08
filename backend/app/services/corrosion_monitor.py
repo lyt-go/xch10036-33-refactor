@@ -16,6 +16,6 @@ class CorrosionMonitorService(BaseModuleService):
     ACTION_RULES = {"提交检测": "已检测", "标记维修": "需维修", "处理完成": "已处理"}
     NEGATIVE_ACTIONS = []
 
-    def _post_action(self, entry, action):
+    def _post_action(self, entry, action, context=None):
         if action == "标记维修":
             on_corrosion_needs_repair(entry)

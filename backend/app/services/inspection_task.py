@@ -16,6 +16,6 @@ class InspectionTaskService(BaseModuleService):
     ACTION_RULES = {"派发任务": "已派发", "开始执行": "执行中", "完成任务": "已完成"}
     NEGATIVE_ACTIONS = []
 
-    def _post_action(self, entry, action):
+    def _post_action(self, entry, action, context=None):
         if action == "完成任务":
             on_inspection_done(entry)
